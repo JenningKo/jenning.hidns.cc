@@ -219,6 +219,8 @@
   .pcard .pw { border-radius:16px; box-shadow:0 10px 24px rgba(2,4,10,.38), inset 0 0 0 1px rgba(255,255,255,.07); }
   html[data-theme="light"] .pcard .pw { box-shadow:0 10px 24px rgba(31,45,84,.16), inset 0 0 0 1px rgba(23,35,66,.06); }
   .pcard .name { letter-spacing:.2px; }
+  /* v46：片单卡的「已看/想看 第X季」行只占一行、超出省略——否则某张卡季数多会把整行撑高、下面留大片空白 */
+  .pcard > .sub ~ .sub { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .badge { border-radius:0 10px 10px 0; }
   /* 弹窗：遮罩毛玻璃 + 面板半透 */
   #mask, #amask { background:rgba(3,4,8,.55); -webkit-backdrop-filter:blur(6px) saturate(1.2); backdrop-filter:blur(6px) saturate(1.2); }
@@ -918,7 +920,7 @@ function syncNote(ok){
   var best = null;
   Object.keys(marks).forEach(function(k){ var m = marks[k]; if(m && (m.state || (m.ss && m.ss.length)) && (!best || (m.ts || 0) > (best.ts || 0))) best = m; });
   var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-  el.textContent = '账号 ' + auth.name + ' · v45 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
+  el.textContent = '账号 ' + auth.name + ' · v46 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
 }
 function refreshMyList(){
   if(!auth || !auth.token){ renderMyList(); return; }
