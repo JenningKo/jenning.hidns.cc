@@ -179,6 +179,61 @@
     .pcard .pw { transition: transform .18s ease, box-shadow .18s ease; }
     .pcard:hover .pw { transform: translateY(-4px); box-shadow: 0 14px 28px rgba(0,0,0,.5); }
   }
+
+  /* ===== v45 玻璃质感（参考 oyxe666 的 liquid glass 方向，只改观感、不动逻辑） ===== */
+  :root { --glass:rgba(255,255,255,.055); --glass-brd:rgba(255,255,255,.10);
+    --panel:rgba(17,23,42,.82); --shadow:0 12px 32px rgba(2,4,10,.45);
+    --glow1:rgba(76,110,255,.16); --glow2:rgba(150,84,255,.10); }
+  html[data-theme="light"] { --glass:rgba(255,255,255,.55); --glass-brd:rgba(23,35,66,.09);
+    --panel:rgba(255,255,255,.85); --shadow:0 12px 32px rgba(31,45,84,.14);
+    --glow1:rgba(120,150,255,.20); --glow2:rgba(255,183,120,.14); }
+  body { background-image:
+      radial-gradient(900px 480px at 85% -80px, var(--glow2), rgba(0,0,0,0) 60%),
+      radial-gradient(1000px 560px at -10% -120px, var(--glow1), rgba(0,0,0,0) 62%);
+    background-attachment:fixed; background-repeat:no-repeat; }
+  ::selection { background:rgba(110,140,255,.35); }
+  /* 顶部圆钮：毛玻璃 */
+  #themeBtn, #acctBtn, #topBtn { background:var(--glass); border:1px solid var(--glass-brd);
+    -webkit-backdrop-filter:blur(14px) saturate(1.5); backdrop-filter:blur(14px) saturate(1.5);
+    border-radius:50%; box-shadow:0 6px 18px rgba(0,0,0,.25); filter:none; }
+  html[data-theme="light"] #themeBtn, html[data-theme="light"] #acctBtn { filter:none; }
+  /* 英雄区：底部圆角 + 标签毛玻璃 */
+  #hero { border-radius:0 0 26px 26px; box-shadow:0 18px 40px rgba(0,0,0,.35); }
+  html[data-theme="light"] #hero { box-shadow:0 18px 40px rgba(31,45,84,.18); }
+  #heroInfo h1 { font-weight:800; letter-spacing:.5px; }
+  #heroInfo .tag { -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); background:rgba(0,0,0,.30); }
+  /* 搜索区 */
+  .search input { background:var(--glass); border-color:var(--glass-brd); border-radius:14px;
+    -webkit-backdrop-filter:blur(14px) saturate(1.4); backdrop-filter:blur(14px) saturate(1.4);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06); transition:border-color .15s, box-shadow .15s; }
+  .search input:focus { border-color:rgba(110,150,255,.65); box-shadow:0 0 0 3px rgba(99,140,255,.22); }
+  .search button, .listbtn { border-radius:14px; }
+  .search button { box-shadow:0 8px 20px rgba(80,110,255,.35); }
+  .listbtn { background:var(--glass); border-color:var(--glass-brd);
+    -webkit-backdrop-filter:blur(14px) saturate(1.4); backdrop-filter:blur(14px) saturate(1.4); }
+  /* 标题与小按钮 */
+  h2 { font-size:18px; letter-spacing:.3px; }
+  .morebtn, .markfilter button, .sall button { background:var(--glass); border-color:var(--glass-brd);
+    -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); }
+  /* 海报卡 */
+  .pcard .pw { border-radius:16px; box-shadow:0 10px 24px rgba(2,4,10,.38), inset 0 0 0 1px rgba(255,255,255,.07); }
+  html[data-theme="light"] .pcard .pw { box-shadow:0 10px 24px rgba(31,45,84,.16), inset 0 0 0 1px rgba(23,35,66,.06); }
+  .pcard .name { letter-spacing:.2px; }
+  .badge { border-radius:0 10px 10px 0; }
+  /* 弹窗：遮罩毛玻璃 + 面板半透 */
+  #mask, #amask { background:rgba(3,4,8,.55); -webkit-backdrop-filter:blur(6px) saturate(1.2); backdrop-filter:blur(6px) saturate(1.2); }
+  html[data-theme="light"] #mask, html[data-theme="light"] #amask { background:rgba(30,38,60,.35); }
+  #detail, #acct { background:var(--panel); border-color:var(--glass-brd); border-radius:24px; box-shadow:var(--shadow);
+    -webkit-backdrop-filter:blur(20px) saturate(1.5); backdrop-filter:blur(20px) saturate(1.5); }
+  #detail .next, .srow { background:var(--glass); border-color:var(--glass-brd); }
+  #detail .close, #acct .alogin { box-shadow:0 8px 20px rgba(80,110,255,.30); }
+  .markrow button, #acct input { background:var(--glass); border-color:var(--glass-brd); }
+  #acct input:focus { border-color:rgba(110,150,255,.65); box-shadow:0 0 0 3px rgba(99,140,255,.22); }
+  /* 二级页/片单页的吸顶头：毛玻璃 */
+  .lp-head { background:var(--glass); border-bottom-color:var(--glass-brd);
+    -webkit-backdrop-filter:blur(16px) saturate(1.5); backdrop-filter:blur(16px) saturate(1.5); }
+  .lp-x { background:var(--glass); border-color:var(--glass-brd); }
+  @media (hover:hover){ .pcard:hover .pw { box-shadow:0 18px 34px rgba(2,4,10,.5), inset 0 0 0 1px rgba(255,255,255,.10); } }
 </style>
 </head>
 <body>
@@ -863,7 +918,7 @@ function syncNote(ok){
   var best = null;
   Object.keys(marks).forEach(function(k){ var m = marks[k]; if(m && (m.state || (m.ss && m.ss.length)) && (!best || (m.ts || 0) > (best.ts || 0))) best = m; });
   var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-  el.textContent = '账号 ' + auth.name + ' · v44 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
+  el.textContent = '账号 ' + auth.name + ' · v45 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
 }
 function refreshMyList(){
   if(!auth || !auth.token){ renderMyList(); return; }
