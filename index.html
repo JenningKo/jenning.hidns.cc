@@ -238,6 +238,46 @@
     -webkit-backdrop-filter:blur(16px) saturate(1.5); backdrop-filter:blur(16px) saturate(1.5); }
   .lp-x { background:var(--glass); border-color:var(--glass-brd); }
   @media (hover:hover){ .pcard:hover .pw { box-shadow:0 18px 34px rgba(2,4,10,.5), inset 0 0 0 1px rgba(255,255,255,.10); } }
+
+  /* ===== v48 排版精修（只改观感、不动逻辑） ===== */
+  /* 分区标题：渐变竖条 + 更舒展的间距 */
+  h2 { margin:28px 16px 12px; font-size:18.5px; align-items:center; }
+  h2::before { content:""; flex:none; width:4px; height:17px; border-radius:2px;
+    background:linear-gradient(180deg,#3b82f6,#8b5cf6); box-shadow:0 2px 8px rgba(99,120,255,.45); }
+  /* 横滑行：两侧渐隐，滚动更像流媒体首页 */
+  .row { padding-bottom:10px;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%);
+    mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent 100%); }
+  /* 海报：底部渐变融入 + 按压反馈 */
+  .pcard .pw { transition:transform .16s ease, box-shadow .18s ease; }
+  .pcard .pw::after { content:""; position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(180deg, rgba(0,0,0,.10) 0%, rgba(0,0,0,0) 26%, rgba(0,0,0,0) 72%, rgba(0,0,0,.28) 100%); }
+  .pcard:active .pw { transform:scale(.965); }
+  .badge, .marktag { z-index:2; }
+  .pcard .name { font-size:13.5px; font-weight:650; margin-top:8px; }
+  .pcard .sub { font-size:12px; margin-top:2.5px; }
+  /* 角标改悬浮胶囊 */
+  .badge { left:6px; top:6px; border-radius:999px; padding:2.5px 8px; }
+  .marktag { right:6px; bottom:6px; border-radius:999px; padding:2.5px 8px; }
+  /* 搜索改胶囊形 */
+  .search input { border-radius:999px; padding-left:17px; }
+  .search button { border-radius:999px; }
+  .listbtn { border-radius:999px; }
+  /* 英雄区：图片微推镜 */
+  #heroImg.on { animation:heroZoom 9s ease-out both; }
+  @keyframes heroZoom { from { transform:scale(1.09); } to { transform:scale(1.02); } }
+  #heroInfo h1 { font-size:26.5px; }
+  /* 详情/账号弹窗入场动画 */
+  #mask.on #detail, #amask.on #acct { animation:popIn .28s cubic-bezier(.2,.9,.3,1.2) both; }
+  @keyframes popIn { from { opacity:0; transform:translateY(14px) scale(.985); } to { opacity:1; transform:none; } }
+  /* 片单页网格间距微调 */
+  .lp-grid { gap:16px 11px; }
+  /* 手机端：英雄区略加高、横行海报略放大（桌面尺寸在上面的 media 里，别被覆盖） */
+  @media (max-width: 899px){
+    #hero { height:318px; }
+    .row .pcard { width:118px; }
+    .row .pcard .pw { width:118px; height:177px; }
+  }
 </style>
 </head>
 <body>
@@ -922,7 +962,7 @@ function syncNote(ok){
   var best = null;
   Object.keys(marks).forEach(function(k){ var m = marks[k]; if(m && (m.state || (m.ss && m.ss.length)) && (!best || (m.ts || 0) > (best.ts || 0))) best = m; });
   var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-  el.textContent = '账号 ' + auth.name + ' · v47 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
+  el.textContent = '账号 ' + auth.name + ' · v48 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
 }
 function refreshMyList(){
   if(!auth || !auth.token){ renderMyList(); return; }
