@@ -310,6 +310,32 @@
   .cast .cname { font-size:11px; color:var(--text2); margin-top:5px; line-height:1.3;
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .recrow { padding:2px 0 8px; }
+
+  /* ===== v50 英雄区标记 / 倒计时角标 / 演员页 / 预告 / 骰子 ===== */
+  #heroMarks { display:flex; gap:8px; margin-top:11px; }
+  .hm { padding:7px 15px; border-radius:999px; border:1px solid rgba(255,255,255,.35); cursor:pointer;
+    background:rgba(0,0,0,.32); color:#fff; font-size:13px; font-weight:600;
+    -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); }
+  .hm:active { transform:scale(.94); }
+  .hm.on-want { background:linear-gradient(135deg,#f5b942,#f08c1e); color:#1c1206; border-color:transparent; }
+  .hm.on-seen { background:linear-gradient(135deg,#34c759,#1f9d4d); color:#06180c; border-color:transparent; }
+  .cdtag { position:absolute; right:6px; top:6px; z-index:2; font-size:10.5px; font-weight:700; color:#fff;
+    padding:2.5px 8px; border-radius:999px; background:linear-gradient(90deg,#5b8cff,#9b5cff);
+    box-shadow:0 2px 8px rgba(0,0,0,.35); }
+  #diceBtn { flex:none; width:46px; border-radius:999px; border:1px solid var(--glass-brd); cursor:pointer;
+    background:var(--glass); font-size:19px;
+    -webkit-backdrop-filter:blur(14px) saturate(1.4); backdrop-filter:blur(14px) saturate(1.4); }
+  #diceBtn:active { transform:scale(.9) rotate(-14deg); }
+  .trailerbtn { display:inline-block; margin-top:12px; padding:9px 18px; border-radius:999px; text-decoration:none;
+    background:linear-gradient(135deg,#f0564a,#d63a2f); color:#fff; font-size:14px; font-weight:600;
+    box-shadow:0 8px 18px rgba(220,60,45,.32); }
+  .cast { cursor:pointer; }
+  .phead { display:flex; gap:13px; align-items:center; margin-bottom:15px; }
+  .phead img { width:56px; height:56px; border-radius:50%; object-fit:cover; background:var(--card2); }
+  .phead h3 { font-size:19px; }
+  .pgrid { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px 10px; }
+  .pgrid .pcard { width:auto; }
+  .pgrid .pcard .pw { width:100%; height:auto; aspect-ratio:2/3; }
 </style>
 </head>
 <body>
@@ -325,6 +351,7 @@
     <h1 id="heroTitle">正在加载…</h1>
     <div class="meta" id="heroMeta"></div>
     <div class="desc" id="heroDesc"></div>
+    <div id="heroMarks"></div>
   </div>
   <div id="heroDots"></div>
 </div>
@@ -333,6 +360,7 @@
   <input id="q" type="search" placeholder="搜电影、剧集" enterkeyhint="search">
   <button class="listbtn" onclick="openMyList()">片单</button>
   <button onclick="doSearch()">搜索</button>
+  <button id="diceBtn" onclick="randomPick()" title="随机放映">🎲</button>
 </div>
 
 <main>
@@ -467,6 +495,11 @@ function scorePill(v){
   return '<span class="score '+(va>=8?'hi':va>=6?'mid':'lo')+'">★ '+va.toFixed(1)+'</span>';
 }
 function goldCls(v){ return (parseFloat(v)||0) >= 8.5 ? ' gold' : ''; }
+function cdTag(m){
+  if(!m || m.state !== 'want' || !m.rd) return '';
+  var dn = daysFromNow(m.rd);
+  return dn > 0 ? '<span class="cdtag">还有 ' + dn + ' 天</span>' : '';
+}
 function card(x, badge, small){
   var id = parseInt(x.id, 10) || 0;
   var img = x.poster_path ? '<img loading="lazy" src="'+(small ? IMG_S : IMG)+esc(x.poster_path)+'" alt="">' : '<div class="ph">🎬</div>';
@@ -691,6 +724,21 @@ function showHero(i){
   document.getElementById('heroDots').innerHTML = heroList.map(function(_,j){
     return '<i class="'+(j===i?'on':'')+'"></i>'; }).join('');
   document.getElementById('hero').onclick = function(){ if(Date.now()-heroSwAt < 400) return; openDetail(typeOf(x), x.id); };
+  renderHeroMarks();
+}
+function renderHeroMarks(){
+  var x = heroList[heroIdx]; if(!x) return;
+  var box = document.getElementById('heroMarks'); if(!box) return;
+  var cur = marks[markKey(typeOf(x), x.id)] && marks[markKey(typeOf(x), x.id)].state;
+  box.innerHTML = '<button class="hm'+(cur==='want'?' on-want':'')+'" onclick="heroMark(event,\'want\')">🔖 想看</button>'+
+    '<button class="hm'+(cur==='seen'?' on-seen':'')+'" onclick="heroMark(event,\'seen\')">✔ 已看</button>';
+}
+function heroMark(ev, state){
+  if(ev) ev.stopPropagation();
+  var x = heroList[heroIdx]; if(!x) return;
+  setMark(typeOf(x), x.id, state, { title: title(x), poster: x.poster_path || '', year: (dateOf(x) || '').slice(0, 4),
+    score: x.vote_average ? x.vote_average.toFixed(1) : '', rd: dateOf(x) || '' });
+  renderHeroMarks();
 }
 function startHero(list){
   heroList = list.filter(function(x){ return x.backdrop_path; }).slice(0,5);
@@ -973,6 +1021,7 @@ function refreshMarkTags(){
         sp.className = 'marktag ' + ((mk.state==='want' || (!mk.state && !(mk.ss && mk.ss.length) && mk.sw && mk.sw.length)) ? 'want' : 'seen');
         sp.textContent = txt; pw.appendChild(sp); } }
   });
+  renderHeroMarks();
 }
 var markFilter = 'all';
 function setMarkFilter(f){
@@ -1000,7 +1049,7 @@ function syncNote(ok){
   var best = null;
   Object.keys(marks).forEach(function(k){ var m = marks[k]; if(m && (m.state || (m.ss && m.ss.length)) && (!best || (m.ts || 0) > (best.ts || 0))) best = m; });
   var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-  el.textContent = '账号 ' + auth.name + ' · v49 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
+  el.textContent = '账号 ' + auth.name + ' · v50 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
 }
 function refreshMyList(){
   if(!auth || !auth.token){ renderMyList(); return; }
@@ -1029,7 +1078,7 @@ function markCardHtml(m, fromList){
   var ssLine = ((m.ss && m.ss.length) ? '<div class="sub">已看 ' + fmtS(m.ss) + '</div>' : '') + ((m.sw && m.sw.length) ? '<div class="sub">想看 ' + fmtS(m.sw) + '</div>' : '');
   var oc = isDb ? 'openDbDetail(\'' + p[1] + '\')' : 'openDetail(\'' + type + '\',' + id + ')';
   return '<div class="pcard" data-t="' + (isDb ? 'db' : type) + '" data-i="' + (isDb ? p[1] : id) + '" onclick="' + oc + '">' +
-    '<div class="pw' + goldCls(m.score) + '">' + img + tag + scorePill(m.score) + '</div><div class="name">' + esc(m.title) + '</div>' +
+    '<div class="pw' + goldCls(m.score) + '">' + img + tag + cdTag(m) + scorePill(m.score) + '</div><div class="name">' + esc(m.title) + '</div>' +
     '<div class="sub">' + esc(m.year || '') + '</div>' + ssLine + '</div>';
 }
 function renderMyList(){
@@ -1055,7 +1104,7 @@ function renderMarks(){
     var tag = '<span class="marktag '+((m.state==='want' || (!m.state && !(m.ss && m.ss.length))) ? 'want' : 'seen')+'">'+tagTxt+'</span>';
     var score = m.score ? '<span class="star">★ '+esc(String(m.score))+'</span> · ' : '';
     return '<div class="pcard" data-t="'+(isDb ? 'db' : type)+'" data-i="'+(isDb ? p[1] : id)+'" onclick="'+(isDb ? 'openDbDetail(\''+p[1]+'\')' : 'openDetail(\''+type+'\','+id+')')+'">'+
-      '<div class="pw'+goldCls(m.score)+'">'+img+tag+scorePill(m.score)+'</div><div class="name">'+esc(m.title)+'</div>'+
+      '<div class="pw'+goldCls(m.score)+'">'+img+tag+cdTag(m)+scorePill(m.score)+'</div><div class="name">'+esc(m.title)+'</div>'+
       '<div class="sub">'+esc(m.year||'')+'</div>' +
       ((m.ss && m.ss.length) ? '<div class="sub">已看 ' + m.ss.slice().sort(function(a,b){return a-b;}).map(function(n){ return n===0 ? '特别篇' : '第'+n+'季'; }).join('、') + '</div>' : '') +
       ((m.sw && m.sw.length) ? '<div class="sub">想看 ' + m.sw.slice().sort(function(a,b){return a-b;}).map(function(n){ return n===0 ? '特别篇' : '第'+n+'季'; }).join('、') + '</div>' : '') + '</div>';
@@ -1064,21 +1113,21 @@ function renderMarks(){
 function renderMarkButtons(type, x){
   var slot = document.getElementById('markSlot'); if(!slot) return;
   slot._item = { title: title(x), poster: x.poster_path||'', year: (dateOf(x)||'').slice(0,4),
-    score: x.vote_average ? x.vote_average.toFixed(1) : '' };
+    score: x.vote_average ? x.vote_average.toFixed(1) : '', rd: dateOf(x) || '' };
   if(type === 'tv' && isMultiSeason(x)){ slot.innerHTML = ''; return; } // 多季剧只用按季那套（含全部想看/全部已看），底部整部按钮去掉免得重复；一季的剧和电影一样用整部按钮
   var cur = marks[markKey(type, x.id)] && marks[markKey(type, x.id)].state;
   slot.innerHTML = '<div class="markrow">'+
     '<button class="'+(cur==='want'?'on-want':'')+'" onclick="setMark(\''+type+'\','+x.id+',\'want\')">🔖 想看</button>'+
     '<button class="'+(cur==='seen'?'on-seen':'')+'" onclick="setMark(\''+type+'\','+x.id+',\'seen\')">✔ 已看</button></div>';
 }
-function setMark(type, id, state){
+function setMark(type, id, state, item){
   var slot = document.getElementById('markSlot'), k = markKey(type, id);
   var old = marks[k];
   if(old && old.state === state){
     if((old.ss && old.ss.length) || (old.sw && old.sw.length)){ old.state = ''; } else { delete marks[k]; }
-  } else { var it = (slot && slot._item) || {};
+  } else { var it = item || (slot && slot._item) || {};
     marks[k] = { state: state, title: it.title || (old && old.title) || '', poster: it.poster || (old && old.poster) || '',
-      year: it.year || (old && old.year) || '', score: it.score || (old && old.score) || '', ts: Date.now() };
+      year: it.year || (old && old.year) || '', score: it.score || (old && old.score) || '', rd: it.rd || (old && old.rd) || '', ts: Date.now() };
     if(old && old.ss && old.ss.length) marks[k].ss = old.ss;
     if(old && old.sw && old.sw.length) marks[k].sw = old.sw; }
   saveMarks(); renderMarks(); refreshMarkTags();
@@ -1088,6 +1137,24 @@ function setMark(type, id, state){
     if(btns[1]) btns[1].className = cur==='seen' ? 'on-seen' : ''; }
 }
 renderMarks();
+var rdBackfilled = false;
+function backfillWantRd(){
+  if(rdBackfilled) return; rdBackfilled = true;
+  var todo = Object.keys(marks).filter(function(k){
+    var m = marks[k]; return m && m.state === 'want' && !m.rd && k.indexOf('db:') !== 0; });
+  if(!todo.length) return;
+  var changed = false, pending = todo.length;
+  var fin = function(){ if(--pending <= 0 && changed){ saveMarks(); renderMarks(); refreshMarkTags(); } };
+  todo.forEach(function(k){
+    var p = k.split(':'), type = p[0] === 'tv' ? 'tv' : 'movie', id = parseInt(p[1], 10) || 0;
+    if(!id){ fin(); return; }
+    fetchDetail(type, id).then(function(x){
+      var rd = dateOf(x) || '';
+      if(rd && marks[k] && !marks[k].rd){ marks[k].rd = rd; changed = true; }
+    }).catch(function(){}).then(fin);
+  });
+}
+setTimeout(backfillWantRd, 4500);
 
 
 /* 启动：先本地渲染，登录态再拉云端——按每条 ts 取新者合并，不能整表覆盖：
@@ -1107,7 +1174,7 @@ function mergeCloudMarks(cloud){
 }
 updateMarksSub();
 if(auth && auth.token){
-  fetchCloudMarks().then(function(cloud){ if(cloud) mergeCloudMarks(cloud); });
+  fetchCloudMarks().then(function(cloud){ if(cloud) mergeCloudMarks(cloud); setTimeout(backfillWantRd, 1500); });
 }
 
 /* 搜索 */
@@ -1225,7 +1292,7 @@ function openDetail(type, id){
       box.innerHTML = bd+'<div class="body"><h3>'+esc(x.name||'')+'</h3>'+
         (orig&&orig!==x.name?'<div class="orig">'+esc(orig)+'</div>':'')+
         '<div class="meta">'+score+esc(x.first_air_date||'')+' · '+st+'<br>'+esc(genres)+'</div>'+
-        extra+'<div class="sum">'+esc(x.overview||'暂无简介')+'</div>'+
+        extra+'<div id="trailerSlot"></div><div class="sum">'+esc(x.overview||'暂无简介')+'</div>'+
         '<div id="seasonSlot"></div><div id="markSlot"></div><div id="castSlot"></div><div id="recSlot"></div><button class="close" onclick="closeDetail()">关闭</button></div>';
     } else {
       var days = x.release_date ? daysFromNow(x.release_date) : 0;
@@ -1233,7 +1300,7 @@ function openDetail(type, id){
       box.innerHTML = bd+'<div class="body"><h3>'+esc(x.title||'')+'</h3>'+
         (orig&&orig!==x.title?'<div class="orig">'+esc(orig)+'</div>':'')+
         '<div class="meta">'+score+esc(genres)+'</div>'+
-        extra+'<div class="sum">'+esc(x.overview||'暂无简介')+'</div>'+
+        extra+'<div id="trailerSlot"></div><div class="sum">'+esc(x.overview||'暂无简介')+'</div>'+
         '<div id="markSlot"></div><div id="castSlot"></div><div id="recSlot"></div><button class="close" onclick="closeDetail()">关闭</button></div>';
     }
     renderMarkButtons(type, x);
@@ -1250,8 +1317,16 @@ function renderCastAndRecs(type, x){
     var cast = (c.cast || []).filter(function(p){ return p.profile_path; }).slice(0, 10);
     if(!cast.length) return;
     slot.innerHTML = '<div class="dsec">主演</div><div class="castrow">' + cast.map(function(p){
-      return '<div class="cast"><img loading="lazy" src="' + IMG_S + esc(p.profile_path) + '" alt=""><div class="cname">' + esc(p.name) + '</div></div>';
+      return '<div class="cast" onclick="openPerson(' + p.id + ')"><img loading="lazy" src="' + IMG_S + esc(p.profile_path) + '" alt=""><div class="cname">' + esc(p.name) + '</div></div>';
     }).join('') + '</div>';
+  }).catch(function(){});
+  apiFetch(BASE + '/' + type + '/' + x.id + '/videos?api_key=' + KEY).then(function(r){ return r.json(); }).then(function(v){
+    if(!cur()) return;
+    var slot = document.getElementById('trailerSlot'); if(!slot) return;
+    var vids = (v.results || []).filter(function(z){ return z.site === 'YouTube' && z.key; });
+    if(!vids.length) return;
+    var pick = vids.filter(function(z){ return z.type === 'Trailer'; })[0] || vids[0];
+    slot.innerHTML = '<a class="trailerbtn" href="https://www.youtube.com/watch?v=' + esc(pick.key) + '" target="_blank" rel="noopener">▶ 看预告片</a>';
   }).catch(function(){});
   get('/' + type + '/' + x.id + '/recommendations').then(function(r){
     if(!cur()) return;
@@ -1260,6 +1335,48 @@ function renderCastAndRecs(type, x){
     if(!list.length) return;
     slot.innerHTML = '<div class="dsec">相似推荐</div><div class="row recrow">' + list.map(function(y){ return card(y, ''); }).join('') + '</div>';
     refreshMarkTags();
+  }).catch(function(){});
+}
+function openPerson(pid){
+  var mask = document.getElementById('mask'), box = document.getElementById('detail');
+  mask.classList.add('on'); box.setAttribute('data-cur', 'person:' + pid);
+  box.innerHTML = '<div class="body">正在加载…</div>'; mask.scrollTop = 0;
+  get('/person/' + pid).then(function(p){
+    if(box.getAttribute('data-cur') !== 'person:' + pid) return null;
+    box._person = p;
+    return get('/person/' + pid + '/combined_credits');
+  }).then(function(c){
+    if(!c || box.getAttribute('data-cur') !== 'person:' + pid) return;
+    var p = box._person || {};
+    var seen = {}, list = (c.cast || []).filter(function(y){
+      if(!y.poster_path || seen[y.media_type + ':' + y.id]) return false;
+      seen[y.media_type + ':' + y.id] = 1; return true;
+    }).sort(function(a, b){ return (b.vote_count || 0) - (a.vote_count || 0); }).slice(0, 24);
+    var head = '<div class="phead">' + (p.profile_path ? '<img src="' + IMG_S + esc(p.profile_path) + '" alt="">' : '') +
+      '<div><h3>' + esc(p.name || '') + '</h3><div class="orig">参演作品 ' + list.length + ' 部（按热度）</div></div></div>';
+    box.innerHTML = '<div class="body">' + head + '<div class="pgrid">' +
+      list.map(function(y){ return card(y, ''); }).join('') + '</div>' +
+      '<button class="close" onclick="closeDetail()">关闭</button></div>';
+    refreshMarkTags();
+  }).catch(function(){
+    if(box.getAttribute('data-cur') === 'person:' + pid)
+      box.innerHTML = '<div class="body">加载失败<button class="close" onclick="closeDetail()">关闭</button></div>';
+  });
+}
+function randomPick(){
+  var pool = Array.prototype.slice.call(document.querySelectorAll('.pcard')).filter(function(c){
+    var t = c.getAttribute('data-t'), i = parseInt(c.getAttribute('data-i'), 10) || 0;
+    return (t === 'movie' || t === 'tv') && i > 0; });
+  if(pool.length){
+    var c = pool[Math.floor(Math.random() * pool.length)];
+    openDetail(c.getAttribute('data-t'), parseInt(c.getAttribute('data-i'), 10));
+    return;
+  }
+  var t = Math.random() < 0.5 ? 'movie' : 'tv';
+  var pg = 1 + Math.floor(Math.random() * 8);
+  get('/discover/' + t + '?sort_by=vote_average.desc&vote_count.gte=600&page=' + pg).then(function(r){
+    var list = (r.results || []).filter(function(x){ return x.poster_path; });
+    if(list.length) openDetail(t, list[Math.floor(Math.random() * list.length)].id);
   }).catch(function(){});
 }
 function closeDetail(){
