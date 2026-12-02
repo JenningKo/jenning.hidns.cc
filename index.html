@@ -322,9 +322,35 @@
   .pgrid { display:grid; grid-template-columns:repeat(3, 1fr); gap:14px 10px; }
   .pgrid .pcard { width:auto; }
   .pgrid .pcard .pw { width:100%; height:auto; aspect-ratio:2/3; }
+
+  /* ===== v54 美化：氛围光 / 大图文字动效 / 内容淡入 / 海报质感 / 详情头部融合 ===== */
+  body { position:relative; }
+  #ambGlow { position:absolute; top:0; left:0; right:0; height:430px; z-index:0; pointer-events:none;
+    background:radial-gradient(130% 105% at 50% -10%, var(--amb, rgba(80,110,200,0)), transparent 70%);
+    transition:background 1.2s ease; }
+  .search, #marksBox, .sec { position:relative; z-index:1; }
+  #heroInfo.anim .tag, #heroInfo.anim h1, #heroInfo.anim .meta, #heroInfo.anim .desc { animation:heroUp .65s cubic-bezier(.2,.7,.25,1) both; }
+  #heroInfo.anim h1 { animation-delay:.05s; }
+  #heroInfo.anim .meta { animation-delay:.12s; }
+  #heroInfo.anim .desc { animation-delay:.19s; }
+  @keyframes heroUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  .rowin .pcard { animation:cardIn .5s cubic-bezier(.2,.7,.25,1) both; }
+  .rowin .pcard:nth-child(2) { animation-delay:.04s; }
+  .rowin .pcard:nth-child(3) { animation-delay:.08s; }
+  .rowin .pcard:nth-child(4) { animation-delay:.12s; }
+  .rowin .pcard:nth-child(5) { animation-delay:.16s; }
+  .rowin .pcard:nth-child(6) { animation-delay:.20s; }
+  .rowin .pcard:nth-child(7) { animation-delay:.24s; }
+  .rowin .pcard:nth-child(8) { animation-delay:.28s; }
+  @keyframes cardIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+  .pcard .pw { border-radius:14px; box-shadow:0 10px 22px rgba(0,0,0,.35), 0 2px 6px rgba(0,0,0,.22), inset 0 0 0 1px rgba(255,255,255,.05); }
+  html[data-theme="light"] .pcard .pw { box-shadow:0 10px 22px rgba(30,40,70,.15), 0 2px 6px rgba(30,40,70,.08), inset 0 0 0 1px rgba(20,30,60,.05); }
+  #detail .bd { margin-bottom:-44px; -webkit-mask-image:linear-gradient(180deg, #000 55%, transparent 99%); mask-image:linear-gradient(180deg, #000 55%, transparent 99%); }
+  #detail .body { position:relative; }
 </style>
 </head>
 <body>
+<div id="ambGlow"></div>
 <button id="themeBtn" onclick="toggleTheme()" title="切换黑白"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 14.5A8.5 8.5 0 1 1 9.5 3.4a7 7 0 0 0 11.1 11.1z"/></svg></button>
 <button id="topBtn" title="回到顶部" aria-label="回到顶部"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M5 12l7-7 7 7"/></svg></button>
 <button id="acctBtn" onclick="openAcct()" title="账号"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 19.5c1.2-3.2 3.9-4.8 7-4.8s5.8 1.6 7 4.8"/></svg></button>
@@ -504,6 +530,7 @@ function fillRow(id, list, badgeFn){
   var el = document.getElementById(id);
   if(!list || !list.length){ el.innerHTML='<div class="empty">暂时没加载出来，刷新试试</div>'; return; }
   el.innerHTML = list.map(function(x){ return card(x, badgeFn? badgeFn(x):''); }).join('');
+  el.classList.add('rowin');
   refreshMarkTags();
 }
 
@@ -699,12 +726,26 @@ document.getElementById('topBtn').addEventListener('click', function(){
 
 /* 英雄区轮播 */
 var heroList=[], heroIdx=0, heroTimer=null, heroSwAt=0;
+function setAmbient(srcUrl){
+  var im = new Image();
+  im.crossOrigin = 'anonymous';
+  im.onload = function(){
+    try{
+      var cv = document.createElement('canvas'); cv.width = 8; cv.height = 8;
+      var cx = cv.getContext('2d'); cx.drawImage(im, 0, 0, 8, 8);
+      var d = cx.getImageData(0, 0, 8, 8).data, r = 0, g = 0, b = 0, n = 0;
+      for(var i = 0; i < d.length; i += 4){ r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; }
+      document.documentElement.style.setProperty('--amb', 'rgba(' + Math.round(r / n) + ',' + Math.round(g / n) + ',' + Math.round(b / n) + ',.5)');
+    }catch(e){}
+  };
+  im.src = srcUrl;
+}
 function showHero(i){
   var x = heroList[i]; if(!x) return;
   heroIdx = i;
   var img = document.getElementById('heroImg');
   img.classList.remove('on');
-  setTimeout(function(){ img.src = IMG_BIG + (x.backdrop_path||x.poster_path||''); img.classList.add('on'); }, 180);
+  setTimeout(function(){ img.src = IMG_BIG + (x.backdrop_path||x.poster_path||''); img.classList.add('on'); setAmbient(img.src); }, 180);
   document.getElementById('heroTitle').textContent = title(x);
   document.getElementById('heroTag').textContent = typeOf(x)==='tv' ? '热播剧集' : '热门电影';
   document.getElementById('heroMeta').textContent =
@@ -712,6 +753,8 @@ function showHero(i){
   document.getElementById('heroDesc').textContent = x.overview || '';
   document.getElementById('heroDots').innerHTML = heroList.map(function(_,j){
     return '<i class="'+(j===i?'on':'')+'"></i>'; }).join('');
+  var hi = document.getElementById('heroInfo');
+  hi.classList.remove('anim'); void hi.offsetWidth; hi.classList.add('anim');
   document.getElementById('hero').onclick = function(){ if(Date.now()-heroSwAt < 400) return; openDetail(typeOf(x), x.id); };
 }
 function startHero(list){
@@ -1041,7 +1084,7 @@ function syncNote(ok){
   var best = null;
   Object.keys(marks).forEach(function(k){ var m = marks[k]; if(m && (m.state || (m.ss && m.ss.length)) && (!best || (m.ts || 0) > (best.ts || 0))) best = m; });
   var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-  el.textContent = '账号 ' + auth.name + ' · v53 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
+  el.textContent = '账号 ' + auth.name + ' · v54 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
 }
 function refreshMyList(){
   if(!auth || !auth.token){ renderMyList(); return; }
