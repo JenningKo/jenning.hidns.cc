@@ -263,9 +263,6 @@
   .search input { border-radius:999px; padding-left:17px; }
   .search button { border-radius:999px; }
   .listbtn { border-radius:999px; }
-  /* 英雄区：图片微推镜 */
-  #heroImg.on { animation:heroZoom 9s ease-out both; }
-  @keyframes heroZoom { from { transform:scale(1.09); } to { transform:scale(1.02); } }
   #heroInfo h1 { font-size:26.5px; }
   /* 详情/账号弹窗入场动画 */
   #mask.on #detail, #amask.on #acct { animation:popIn .28s cubic-bezier(.2,.9,.3,1.2) both; }
@@ -311,7 +308,7 @@
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .recrow { padding:2px 0 8px; }
 
-  /* ===== v51 倒计时角标 / 演员页 / 预告 ===== */
+  /* ===== v52 懒加载 / 详情进度 / 片长 / 片单统计 ===== */
   .cdtag { position:absolute; right:6px; top:6px; z-index:2; font-size:10.5px; font-weight:700; color:#fff;
     padding:2.5px 8px; border-radius:999px; background:linear-gradient(90deg,#5b8cff,#9b5cff);
     box-shadow:0 2px 8px rgba(0,0,0,.35); }
@@ -417,6 +414,7 @@
 <div id="listMask"><div id="listPage">
   <div class="lp-head"><span>📌 我的片单</span><span class="lp-btns"><button class="lp-x" onclick="refreshMyList()">刷新</button><button class="lp-x" onclick="closeMyList()">‹ 返回</button></span></div>
   <div class="lp-sub" id="listSub"></div>
+  <div class="lp-sub" id="listStats"></div>
   <div class="markfilter lp-filter">
     <button data-lf="all" class="on" onclick="setListFilter('all')">全部</button>
     <button data-lf="want" onclick="setListFilter('want')">想看</button>
@@ -459,6 +457,11 @@ function get(path){
   return fetch(url, ctl ? { signal: ctl.signal } : undefined)
     .then(function(r){ if(timer) clearTimeout(timer); if(!r.ok) throw new Error(r.status); return r.json(); })
     .catch(function(e){ if(timer) clearTimeout(timer); throw e; });
+}
+function fmtRuntime(min){
+  min = parseInt(min, 10) || 0; if(!min) return '';
+  var h = Math.floor(min / 60), m = min % 60;
+  return h ? (h + ' 小时' + (m ? ' ' + m + ' 分' : '')) : (m + ' 分钟');
 }
 function daysFromNow(dateStr){
   if(!dateStr) return 0;
@@ -737,6 +740,19 @@ function startHero(list){
 }
 
 /* 各板块 */
+/* v52 懒加载：板块滑到附近才发请求，进页面先保第一屏 */
+var lazyDone = {};
+function lazyRow(id, fn){
+  var el = document.getElementById(id);
+  if(!el){ fn(); return; }
+  var run = function(){ if(lazyDone[id]) return; lazyDone[id] = 1; fn(); };
+  if(!('IntersectionObserver' in window)){ setTimeout(run, 1000); return; }
+  var io = new IntersectionObserver(function(es){
+    es.forEach(function(e){ if(e.isIntersecting){ io.disconnect(); run(); } });
+  }, { rootMargin: '900px 0px' });
+  io.observe(el);
+}
+
 setupPager('rowTrend', '/trending/all/day');
 get('/trending/all/day').then(function(r){
   var list = (r.results||[]).filter(function(x){ return x.media_type!=='person'; });
@@ -750,15 +766,16 @@ get('/discover/tv?with_original_language=zh&without_genres=16,10764,10767,10762,
 }).catch(function(){ fillRow('rowCN', []); });
 
 /* 分类排（可翻页，每排初始 16 条） */
-loadPagedRow('rowGC', '/discover/tv?with_origin_country=CN&without_genres=16,10764,10767,10762,99&sort_by=popularity.desc');
-loadPagedRow('rowHK', '/discover/tv?with_origin_country=HK|TW&without_genres=16,10764,10767,10762,99,10763&sort_by=popularity.desc');
-loadPagedRow('rowKR', '/discover/tv?with_original_language=ko&without_genres=16,10764,10767,10762,99&sort_by=popularity.desc');
-loadPagedRow('rowJP', '/discover/tv?with_original_language=ja&without_genres=16,10764,10767,10762,99&sort_by=popularity.desc');
-loadPagedRow('rowUS', '/discover/tv?with_origin_country=US|GB&without_genres=16,10764,10767,10762,99&sort_by=popularity.desc');
-loadPagedRow('rowAnime', '/discover/tv?with_genres=16&sort_by=popularity.desc');
-loadPagedRow('rowCNMovie', '/discover/movie?with_original_language=zh&sort_by=popularity.desc');
-loadPagedRow('rowDoc', '/discover/movie?with_genres=99&sort_by=popularity.desc');
+lazyRow('rowGC', function(){ loadPagedRow('rowGC', '/discover/tv?with_origin_country=CN&without_genres=16,10764,10767,10762,99&sort_by=popularity.desc'); });
+lazyRow('rowHK', function(){ loadPagedRow('rowHK', '/discover/tv?with_origin_country=HK|TW&without_genres=16,10764,10767,10762,99,10763&sort_by=popularity.desc'); });
+lazyRow('rowKR', function(){ loadPagedRow('rowKR', '/discover/tv?with_original_language=ko&without_genres=16,10764,10767,10762,99&sort_by=popularity.desc'); });
+lazyRow('rowJP', function(){ loadPagedRow('rowJP', '/discover/tv?with_original_language=ja&without_genres=16,10764,10767,10762,99&sort_by=popularity.desc'); });
+lazyRow('rowUS', function(){ loadPagedRow('rowUS', '/discover/tv?with_origin_country=US|GB&without_genres=16,10764,10767,10762,99&sort_by=popularity.desc'); });
+lazyRow('rowAnime', function(){ loadPagedRow('rowAnime', '/discover/tv?with_genres=16&sort_by=popularity.desc'); });
+lazyRow('rowCNMovie', function(){ loadPagedRow('rowCNMovie', '/discover/movie?with_original_language=zh&sort_by=popularity.desc'); });
+lazyRow('rowDoc', function(){ loadPagedRow('rowDoc', '/discover/movie?with_genres=99&sort_by=popularity.desc'); });
 
+lazyRow('rowVariety', function(){
 Promise.all([
   get('/discover/tv?with_original_language=zh&with_genres=10764&sort_by=popularity.desc').catch(function(){ return {results:[]}; }),
   get('/discover/tv?with_genres=10764&sort_by=popularity.desc').catch(function(){ return {results:[]}; })
@@ -768,6 +785,7 @@ Promise.all([
   merged.sort(function(a,b){ return (b.popularity||0) - (a.popularity||0); });
   fillRow('rowVariety', merged.slice(0,16));
 }).catch(function(){ fillRow('rowVariety', []); });
+});
 
 /* 黑白主题：默认跟随系统，点按钮手动切换并记住 */
 (function(){
@@ -791,6 +809,7 @@ get('/tv/airing_today').then(function(r){
   fillRow('rowToday', (r.results||[]).slice(0,14), function(){ return '<span class="badge green">今日更新</span>'; });
 }).catch(function(){ fillRow('rowToday', []); });
 
+lazyRow('rowSoon', function(){
 get('/movie/upcoming?region=CN').then(function(r){
   var today = new Date(); today = today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
   var list = (r.results||[]).filter(function(x){ return x.release_date && x.release_date >= today; })
@@ -798,11 +817,14 @@ get('/movie/upcoming?region=CN').then(function(r){
   fillRow('rowSoon', list, function(x){
     return '<span class="badge blue">'+esc(x.release_date.slice(5))+' · '+esc(whenText(x.release_date))+'</span>'; });
 }).catch(function(){ fillRow('rowSoon', []); });
+});
 
+lazyRow('rowTop', function(){
 setupPager('rowTop', '/movie/top_rated');
 get('/movie/top_rated').then(function(r){
   fillRow('rowTop', (r.results||[]).slice(0,14));
 }).catch(function(){ fillRow('rowTop', []); });
+});
 
 
 /* 想看 / 已看 标记 + 云端账号同步 */
@@ -1020,7 +1042,7 @@ function syncNote(ok){
   var best = null;
   Object.keys(marks).forEach(function(k){ var m = marks[k]; if(m && (m.state || (m.ss && m.ss.length)) && (!best || (m.ts || 0) > (best.ts || 0))) best = m; });
   var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-  el.textContent = '账号 ' + auth.name + ' · v51 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
+  el.textContent = '账号 ' + auth.name + ' · v52 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
 }
 function refreshMyList(){
   if(!auth || !auth.token){ renderMyList(); return; }
@@ -1052,8 +1074,21 @@ function markCardHtml(m, fromList){
     '<div class="pw' + goldCls(m.score) + '">' + img + tag + cdTag(m) + scorePill(m.score) + '</div><div class="name">' + esc(m.title) + '</div>' +
     '<div class="sub">' + esc(m.year || '') + '</div>' + ssLine + '</div>';
 }
+function renderListStats(){
+  var el = document.getElementById('listStats'); if(!el) return;
+  var seen = 0, want = 0, monthSeen = 0;
+  var now = new Date(), m0 = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  Object.keys(marks).forEach(function(k){
+    var m = marks[k]; if(!m) return;
+    var isSeen = m.state === 'seen' || (m.ss && m.ss.length);
+    if(isSeen){ seen++; if((m.ts || 0) >= m0) monthSeen++; }
+    else if(m.state === 'want' || (m.sw && m.sw.length)) want++;
+  });
+  el.textContent = '已看 ' + seen + ' 部 · 想看 ' + want + ' 部 · 本月新看 ' + monthSeen + ' 部';
+}
 function renderMyList(){
   var grid = document.getElementById('listGrid'); if(!grid) return;
+  renderListStats();
   var all = Object.keys(marks).map(function(k){ var m = Object.assign({}, marks[k]); m._k = k; return m; });
   var list = all.filter(function(m){ return listFilter === 'all' || m.state === listFilter || (listFilter === 'seen' && m.ss && m.ss.length) || (listFilter === 'want' && m.sw && m.sw.length); });
   list.sort(function(a,b){ var ra = a.state === 'want' ? 0 : (a.state === 'seen' ? 1 : 2), rb = b.state === 'want' ? 0 : (b.state === 'seen' ? 1 : 2); if(ra !== rb) return ra - rb; return (b.ts || 0) - (a.ts || 0); });
@@ -1252,14 +1287,12 @@ function openDetail(type, id){
     var extra='';
     if(type==='tv'){
       var st = x.status==='Ended'||x.status==='Canceled' ? '已完结' : '在播';
-      var ne = x.next_episode_to_air;
-      if(ne){
-        extra = '<div class="next">📅 下一集：第 '+(parseInt(ne.season_number,10)||0)+' 季第 '+(parseInt(ne.episode_number,10)||0)+' 集<br><b>'+esc(whenText(ne.air_date))+'</b>（'+esc(ne.air_date||'')+'）播出</div>';
-      } else if(st==='在播'){
-        extra = '<div class="next">📅 下一集播出时间暂未公布</div>';
-      } else {
-        extra = '<div class="next">📅 这部剧已完结，共 '+(parseInt(x.number_of_seasons,10)||'?')+' 季 '+(parseInt(x.number_of_episodes,10)||'?')+' 集</div>';
-      }
+      var ne = x.next_episode_to_air, le = x.last_episode_to_air, lines = [];
+      if(le) lines.push('已更新至第 '+(parseInt(le.season_number,10)||0)+' 季第 '+(parseInt(le.episode_number,10)||0)+' 集'+(le.air_date?'（'+esc(le.air_date)+'）':''));
+      if(ne) lines.push('下一集：第 '+(parseInt(ne.season_number,10)||0)+' 季第 '+(parseInt(ne.episode_number,10)||0)+' 集 · <b>'+esc(whenText(ne.air_date))+'</b>（'+esc(ne.air_date||'')+'）播出');
+      if(st==='已完结') lines.push('全 '+(parseInt(x.number_of_seasons,10)||'?')+' 季 '+(parseInt(x.number_of_episodes,10)||'?')+' 集，已完结');
+      else if(!ne) lines.push('下一集播出时间暂未公布');
+      extra = '<div class="next">📅 '+lines.join('<br>')+'</div>';
       box.innerHTML = bd+'<div class="body"><h3>'+esc(x.name||'')+'</h3>'+
         (orig&&orig!==x.name?'<div class="orig">'+esc(orig)+'</div>':'')+
         '<div class="meta">'+score+esc(x.first_air_date||'')+' · '+st+'<br>'+esc(genres)+'</div>'+
@@ -1270,7 +1303,7 @@ function openDetail(type, id){
       extra = '<div class="next">🎬 上映日期：<b>'+esc(x.release_date||'未定')+'</b>'+(days>0?'（'+esc(whenText(x.release_date))+'）':days===0?'（就是今天）':'')+'</div>';
       box.innerHTML = bd+'<div class="body"><h3>'+esc(x.title||'')+'</h3>'+
         (orig&&orig!==x.title?'<div class="orig">'+esc(orig)+'</div>':'')+
-        '<div class="meta">'+score+esc(genres)+'</div>'+
+        '<div class="meta">'+score+esc(genres)+(x.runtime?' · 片长 '+fmtRuntime(x.runtime):'')+'</div>'+
         extra+'<div id="trailerSlot"></div><div class="sum">'+esc(x.overview||'暂无简介')+'</div>'+
         '<div id="markSlot"></div><div id="castSlot"></div><div id="recSlot"></div><button class="close" onclick="closeDetail()">关闭</button></div>';
     }
