@@ -308,7 +308,7 @@
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .recrow { padding:2px 0 8px; }
 
-  /* ===== v53 治卡顿：片单预览40条 / 去全量预取 ===== */
+  /* ===== v55 剧集三态：未播出 / 在播 / 已完结 ===== */
   .cdtag { position:absolute; right:6px; top:6px; z-index:2; font-size:10.5px; font-weight:700; color:#fff;
     padding:2.5px 8px; border-radius:999px; background:linear-gradient(90deg,#5b8cff,#9b5cff);
     box-shadow:0 2px 8px rgba(0,0,0,.35); }
@@ -1084,7 +1084,7 @@ function syncNote(ok){
   var best = null;
   Object.keys(marks).forEach(function(k){ var m = marks[k]; if(m && (m.state || (m.ss && m.ss.length)) && (!best || (m.ts || 0) > (best.ts || 0))) best = m; });
   var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-  el.textContent = '账号 ' + auth.name + ' · v54 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
+  el.textContent = '账号 ' + auth.name + ' · v55 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
 }
 function refreshMyList(){
   if(!auth || !auth.token){ renderMyList(); return; }
@@ -1313,12 +1313,21 @@ function openDetail(type, id){
     var genres = (x.genres||[]).map(function(g){ return g.name; }).join(' / ');
     var extra='';
     if(type==='tv'){
-      var st = x.status==='Ended'||x.status==='Canceled' ? '已完结' : '在播';
       var ne = x.next_episode_to_air, le = x.last_episode_to_air, lines = [];
-      if(le) lines.push('已更新至第 '+(parseInt(le.season_number,10)||0)+' 季第 '+(parseInt(le.episode_number,10)||0)+' 集'+(le.air_date?'（'+esc(le.air_date)+'）':''));
-      if(ne) lines.push('下一集：第 '+(parseInt(ne.season_number,10)||0)+' 季第 '+(parseInt(ne.episode_number,10)||0)+' 集 · <b>'+esc(whenText(ne.air_date))+'</b>（'+esc(ne.air_date||'')+'）播出');
-      if(st==='已完结') lines.push('全 '+(parseInt(x.number_of_seasons,10)||'?')+' 季 '+(parseInt(x.number_of_episodes,10)||'?')+' 集，已完结');
-      else if(!ne) lines.push('下一集播出时间暂未公布');
+      var ended = x.status==='Ended'||x.status==='Canceled';
+      var aired = !!(le && le.air_date && daysFromNow(le.air_date) <= 0);
+      // 三态判定（v55）：TMDB 的 In Production/Planned 是还没播的剧，旧逻辑一律
+      // 标「在播」是错的（《猎凶》《新聊斋》都是 In Production、首播日为空）。
+      var upcoming = !ended && !aired && (x.status==='In Production'||x.status==='Planned'||x.status==='Pilot'||(x.first_air_date && daysFromNow(x.first_air_date) > 0)||!x.first_air_date);
+      var st = ended ? '已完结' : (upcoming ? '未播出' : '在播');
+      if(upcoming){
+        lines.push(x.first_air_date ? ('尚未播出 · 预计 <b>'+esc(whenText(x.first_air_date))+'</b>（'+esc(x.first_air_date)+'）开播') : '尚未播出，开播时间待定');
+      } else {
+        if(le) lines.push('已更新至第 '+(parseInt(le.season_number,10)||0)+' 季第 '+(parseInt(le.episode_number,10)||0)+' 集'+(le.air_date?'（'+esc(le.air_date)+'）':''));
+        if(ne) lines.push('下一集：第 '+(parseInt(ne.season_number,10)||0)+' 季第 '+(parseInt(ne.episode_number,10)||0)+' 集 · <b>'+esc(whenText(ne.air_date))+'</b>（'+esc(ne.air_date||'')+'）播出');
+        if(ended) lines.push('全 '+(parseInt(x.number_of_seasons,10)||'?')+' 季 '+(parseInt(x.number_of_episodes,10)||'?')+' 集，已完结');
+        else if(!ne) lines.push('下一集播出时间暂未公布');
+      }
       extra = '<div class="next">📅 '+lines.join('<br>')+'</div>';
       box.innerHTML = bd+'<div class="body"><h3>'+esc(x.name||'')+'</h3>'+
         (orig&&orig!==x.name?'<div class="orig">'+esc(orig)+'</div>':'')+
