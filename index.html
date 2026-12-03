@@ -29,7 +29,7 @@
   html[data-theme="light"] #themeBtn, html[data-theme="light"] #acctBtn { color:#232a3d;
     filter:drop-shadow(0 1px 4px rgba(255,255,255,.8)); }
   /* 顶部英雄区 */
-  #hero { position:relative; height:300px; overflow:hidden; background:var(--card2); }
+  #hero { position:relative; height:430px; overflow:hidden; background:var(--card2); }
   #heroImg { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; opacity:0; transition:opacity .8s; }
   #heroImg.on { opacity:.85; }
   #heroShade { position:absolute; inset:0; background:linear-gradient(180deg, rgba(7,9,15,.25) 0%, rgba(7,9,15,0) 35%, rgba(7,9,15,.88) 82%, #07090f 100%); }
@@ -39,7 +39,12 @@
   #heroInfo h1 { font-size:25px; line-height:1.25; text-shadow:0 2px 12px rgba(0,0,0,.7); }
   #heroInfo .meta { font-size:12.5px; color:#cfd9ec; margin-top:6px; text-shadow:0 1px 6px rgba(0,0,0,.8); }
   #heroInfo .desc { font-size:12.5px; color:#aeb9cf; margin-top:5px; line-height:1.55;
-    display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    display:-webkit-box; -webkit-line-clamp:4; -webkit-box-orient:vertical; overflow:hidden; }
+  #heroInfo .meta { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+  .hscore { font-size:11.5px; font-weight:700; padding:2.5px 8px; border-radius:999px; color:#0b0f16; box-shadow:0 2px 8px rgba(0,0,0,.35); }
+  .hscore.hi { background:linear-gradient(90deg,#7be3a8,#43c97e); }
+  .hscore.mid { background:linear-gradient(90deg,#ffd479,#ffb347); }
+  .hscore.lo { background:linear-gradient(90deg,#ff9d8a,#f2765c); color:#2a0d06; }
   #heroDots { position:absolute; right:16px; bottom:16px; display:flex; gap:5px; }
   #heroDots i { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.35); }
   #heroDots i.on { background:#ffd479; width:16px; border-radius:3px; }
@@ -271,7 +276,7 @@
   .lp-grid { gap:16px 11px; }
   /* 手机端：英雄区略加高、横行海报略放大（桌面尺寸在上面的 media 里，别被覆盖） */
   @media (max-width: 899px){
-    #hero { height:318px; }
+    #hero { height:430px; }
     .row .pcard { width:118px; }
     .row .pcard .pw { width:118px; height:177px; }
   }
@@ -740,6 +745,38 @@ function setAmbient(srcUrl){
   };
   im.src = srcUrl;
 }
+var GENRES = {28:'动作',12:'冒险',16:'动画',35:'喜剧',80:'犯罪',99:'纪录',18:'剧情',10751:'家庭',14:'奇幻',36:'历史',27:'恐怖',10402:'音乐',9648:'悬疑',10749:'爱情',878:'科幻',10770:'电视电影',53:'惊悚',10752:'战争',37:'西部',10759:'动作冒险',10762:'儿童',10763:'新闻',10764:'真人秀',10765:'科幻奇幻',10766:'肥皂剧',10767:'脱口秀',10768:'政治'};
+function genreOf(x){
+  if(x.genres && x.genres.length) return x.genres[0].name;
+  var ids = x.genre_ids || [];
+  for(var i = 0; i < ids.length; i++){ if(GENRES[ids[i]]) return GENRES[ids[i]]; }
+  return '';
+}
+/* v57 精选位状态（学好片网：一行里带更新进度/完结/片长，详情异步补齐） */
+function heroStat(x){
+  var d = x._d;
+  if(typeOf(x) === 'movie'){
+    return (d && d.runtime) ? '片长 ' + fmtRuntime(d.runtime) : '电影';
+  }
+  if(!d) return '剧集';
+  if(d.status === 'Ended' || d.status === 'Canceled')
+    return '已完结 · 全 ' + (parseInt(d.number_of_episodes, 10) || '?') + ' 集';
+  var le = d.last_episode_to_air;
+  if(le && le.air_date && daysFromNow(le.air_date) <= 0)
+    return '更新至第 ' + (parseInt(le.season_number, 10) || 0) + ' 季第 ' + (parseInt(le.episode_number, 10) || 0) + ' 集';
+  return '未播出';
+}
+function heroMetaHTML(x){
+  var va = parseFloat(x.vote_average) || 0;
+  var pill = va ? '<span class="hscore ' + (va >= 8 ? 'hi' : va >= 6 ? 'mid' : 'lo') + '">★ ' + va.toFixed(1) + '</span>' : '';
+  var parts = [];
+  var g = genreOf(x);
+  if(g) parts.push(typeOf(x) === 'movie' && !/片$/.test(g) ? g + '片' : g);
+  var yr = (dateOf(x) || '').slice(0, 4);
+  if(yr) parts.push(yr);
+  parts.push(heroStat(x));
+  return pill + '<span>' + esc(parts.join(' · ')) + '</span>';
+}
 function showHero(i){
   var x = heroList[i]; if(!x) return;
   heroIdx = i;
@@ -747,9 +784,8 @@ function showHero(i){
   img.classList.remove('on');
   setTimeout(function(){ img.src = IMG_BIG + (x.backdrop_path||x.poster_path||''); img.classList.add('on'); setAmbient(img.src); }, 180);
   document.getElementById('heroTitle').textContent = title(x);
-  document.getElementById('heroTag').textContent = typeOf(x)==='tv' ? '热播剧集' : '热门电影';
-  document.getElementById('heroMeta').textContent =
-    (x.vote_average? '★ '+x.vote_average.toFixed(1)+' · ':'') + (dateOf(x)||'') + (typeOf(x)==='tv'?' · 剧集':' · 电影');
+  document.getElementById('heroTag').textContent = '今日精选';
+  document.getElementById('heroMeta').innerHTML = heroMetaHTML(x);
   document.getElementById('heroDesc').textContent = x.overview || '';
   document.getElementById('heroDots').innerHTML = heroList.map(function(_,j){
     return '<i class="'+(j===i?'on':'')+'"></i>'; }).join('');
@@ -761,6 +797,12 @@ function startHero(list){
   heroList = list.filter(function(x){ return x.backdrop_path; }).slice(0,5);
   if(!heroList.length) return;
   showHero(0);
+  heroList.forEach(function(x){
+    get('/' + typeOf(x) + '/' + x.id).then(function(d){
+      x._d = d;
+      if(heroList[heroIdx] === x) document.getElementById('heroMeta').innerHTML = heroMetaHTML(x);
+    }).catch(function(){});
+  });
   clearInterval(heroTimer);
   heroTimer = setInterval(function(){ showHero((heroIdx+1)%heroList.length); }, 6000);
   var heroEl = document.getElementById('hero'), hsx=0, hsy=0, hTrack=false;
@@ -1084,7 +1126,7 @@ function syncNote(ok){
   var best = null;
   Object.keys(marks).forEach(function(k){ var m = marks[k]; if(m && (m.state || (m.ss && m.ss.length)) && (!best || (m.ts || 0) > (best.ts || 0))) best = m; });
   var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-  el.textContent = '账号 ' + auth.name + ' · v56 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
+  el.textContent = '账号 ' + auth.name + ' · v57 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
 }
 function refreshMyList(){
   if(!auth || !auth.token){ renderMyList(); return; }
