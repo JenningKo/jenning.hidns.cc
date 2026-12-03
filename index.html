@@ -72,6 +72,7 @@
   .pcard .name { font-size:13px; font-weight:600; line-height:1.35; margin-top:7px;
     display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
   .pcard .sub { font-size:11.5px; color:var(--muted2); margin-top:3px; }
+  .row .pcard .sub { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .pcard .sub .star { color:#ffd479; }
   .empty { color:var(--muted); font-size:13px; padding:4px 16px 10px; }
   .morebtn { margin-left:auto; font-size:12.5px; font-weight:400; color:var(--muted);
@@ -529,7 +530,48 @@ function card(x, badge, small){
   return '<div class="pcard" data-t="'+typeOf(x)+'" data-i="'+id+'" onclick="openDetail(\''+typeOf(x)+'\','+id+')">'+
     '<div class="pw'+goldCls(x.vote_average)+'">'+img+(badge||'')+pill+'</div>'+
     '<div class="name">'+esc(title(x))+'</div>'+
-    '<div class="sub">'+yr+'</div></div>';
+    '<div class="sub">'+yr+(typeOf(x)==='tv' ? '<span class="cst" data-tv="'+id+'"></span>' : '')+'</div></div>';
+}
+/* v58 横行剧集卡补更新状态（学好片网卡片行）：详情异步拉、缓存、限并发 */
+var statCache = {}, statQueue = [], statRunning = 0;
+function cardStat(d){
+  if(!d) return '';
+  if(d.status === 'Ended' || d.status === 'Canceled') return '已完结';
+  var le = d.last_episode_to_air;
+  if(le && le.air_date && daysFromNow(le.air_date) <= 0)
+    return '更新至第 ' + (parseInt(le.season_number, 10) || 0) + ' 季第 ' + (parseInt(le.episode_number, 10) || 0) + ' 集';
+  return '未播出';
+}
+function pumpStat(){
+  while(statRunning < 4 && statQueue.length){
+    var job = statQueue.shift();
+    statRunning++;
+    get('/tv/' + job.id).then(function(d){
+      statCache[job.id] = cardStat(d);
+    }).catch(function(){
+      statCache[job.id] = '';
+    }).then(function(){
+      statRunning--;
+      document.querySelectorAll('.cst[data-tv="' + job.id + '"]').forEach(function(sp){
+        if(statCache[job.id]) sp.textContent = ' · ' + statCache[job.id];
+      });
+      pumpStat();
+    });
+  }
+}
+function enrichStats(scope){
+  if(!scope) return;
+  scope.querySelectorAll('.cst').forEach(function(sp){
+    var id = sp.getAttribute('data-tv');
+    if(!id || sp.getAttribute('data-q')) return;
+    sp.setAttribute('data-q', '1');
+    if(statCache[id] !== undefined){
+      if(statCache[id]) sp.textContent = ' · ' + statCache[id];
+      return;
+    }
+    if(!statQueue.some(function(j){ return j.id === id; })) statQueue.push({ id: id });
+  });
+  pumpStat();
 }
 function fillRow(id, list, badgeFn){
   var el = document.getElementById(id);
@@ -537,6 +579,7 @@ function fillRow(id, list, badgeFn){
   el.innerHTML = list.map(function(x){ return card(x, badgeFn? badgeFn(x):''); }).join('');
   el.classList.add('rowin');
   refreshMarkTags();
+  enrichStats(el);
 }
 
 /* 分页「加载更多」：每排维护页码与查询，追加下一页并按 id 去重 */
@@ -563,6 +606,7 @@ function loadMore(rowId){
         return card(x, p.badgeFn ? p.badgeFn(x) : ''); }).join(''));
       p.page = next;
       refreshMarkTags();
+      enrichStats(el);
     }
     if(!list.length || (r.total_pages && next >= r.total_pages)) hideMoreBtn(rowId);
   }).catch(function(){ p.loading = false; });
@@ -1126,7 +1170,7 @@ function syncNote(ok){
   var best = null;
   Object.keys(marks).forEach(function(k){ var m = marks[k]; if(m && (m.state || (m.ss && m.ss.length)) && (!best || (m.ts || 0) > (best.ts || 0))) best = m; });
   var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-  el.textContent = '账号 ' + auth.name + ' · v57 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
+  el.textContent = '账号 ' + auth.name + ' · v58 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
 }
 function refreshMyList(){
   if(!auth || !auth.token){ renderMyList(); return; }
