@@ -539,7 +539,7 @@ function cardStat(d){
   if(d.status === 'Ended' || d.status === 'Canceled') return '已完结';
   var le = d.last_episode_to_air;
   if(le && le.air_date && daysFromNow(le.air_date) <= 0)
-    return '更新至第 ' + (parseInt(le.season_number, 10) || 0) + ' 季第 ' + (parseInt(le.episode_number, 10) || 0) + ' 集';
+    return '第' + (parseInt(le.season_number, 10) || 0) + '季第' + (parseInt(le.episode_number, 10) || 0) + '集';
   return '未播出';
 }
 function pumpStat(){
@@ -807,7 +807,7 @@ function heroStat(x){
     return '已完结 · 全 ' + (parseInt(d.number_of_episodes, 10) || '?') + ' 集';
   var le = d.last_episode_to_air;
   if(le && le.air_date && daysFromNow(le.air_date) <= 0)
-    return '更新至第 ' + (parseInt(le.season_number, 10) || 0) + ' 季第 ' + (parseInt(le.episode_number, 10) || 0) + ' 集';
+    return '第' + (parseInt(le.season_number, 10) || 0) + '季第' + (parseInt(le.episode_number, 10) || 0) + '集';
   return '未播出';
 }
 function heroMetaHTML(x){
