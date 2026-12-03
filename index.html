@@ -1190,7 +1190,7 @@ function syncNote(ok){
   var best = null;
   Object.keys(marks).forEach(function(k){ var m = marks[k]; if(m && (m.state || (m.ss && m.ss.length)) && (!best || (m.ts || 0) > (best.ts || 0))) best = m; });
   var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-  el.textContent = '账号 ' + auth.name + ' · v59 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
+  el.textContent = '账号 ' + auth.name + ' · v60 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
 }
 function refreshMyList(){
   if(!auth || !auth.token){ renderMyList(); return; }
@@ -1259,8 +1259,8 @@ function renderMarks(){
     var tag = '<span class="marktag '+((m.state==='want' || (!m.state && !(m.ss && m.ss.length))) ? 'want' : 'seen')+'">'+tagTxt+'</span>';
     var score = m.score ? '<span class="star">★ '+esc(String(m.score))+'</span> · ' : '';
     return '<div class="pcard" data-t="'+(isDb ? 'db' : type)+'" data-i="'+(isDb ? p[1] : id)+'" onclick="'+(isDb ? 'openDbDetail(\''+p[1]+'\')' : 'openDetail(\''+type+'\','+id+')')+'">'+
-      '<div class="pw'+goldCls(m.score)+'">'+img+tag+cdTag(m)+scorePill(m.score)+'</div><div class="name">'+esc(m.title)+'</div>'+
-      '<div class="sub">'+esc(m.year||'')+'</div>' +
+      '<div class="pw'+goldCls(m.score)+'">'+img+tag+cdTag(m)+'</div><div class="name">'+esc(m.title)+'</div>'+
+      '<div class="sub">'+iscoreHTML(m.score)+esc(m.year||'')+'</div>' +
       ((m.ss && m.ss.length) ? '<div class="sub">已看 ' + m.ss.slice().sort(function(a,b){return a-b;}).map(function(n){ return n===0 ? '特别篇' : '第'+n+'季'; }).join('、') + '</div>' : '') +
       ((m.sw && m.sw.length) ? '<div class="sub">想看 ' + m.sw.slice().sort(function(a,b){return a-b;}).map(function(n){ return n===0 ? '特别篇' : '第'+n+'季'; }).join('、') + '</div>' : '') + '</div>';
   }).join('');
