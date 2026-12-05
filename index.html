@@ -106,6 +106,7 @@
     background:var(--card2); color:var(--text); font-size:14px; font-weight:600; cursor:pointer; }
   .markrow button.on-want { background:linear-gradient(135deg,#f5b942,#f08c1e); color:#1c1206; border-color:transparent; }
   .markrow button.on-seen { background:linear-gradient(135deg,#34c759,#1f9d4d); color:#06180c; border-color:transparent; }
+  .markrow button.on-watching { background:linear-gradient(135deg,#4da3ff,#2563eb); color:#f2f7ff; border-color:transparent; }
   #detail .seasons { margin-top:12px; }
   #detail .seasons .stitle { font-size:13px; color:var(--muted); margin-bottom:7px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
   .sall { flex:none; display:flex; gap:6px; }
@@ -119,6 +120,7 @@
   .marktag { position:absolute; right:0; bottom:8px; font-size:10.5px; font-weight:700;
     padding:2.5px 7px; border-radius:8px 0 0 8px; box-shadow:0 2px 8px rgba(0,0,0,.35); }
   .marktag.want { background:#f5a623; color:#1c1206; }
+  .marktag.watching { background:#2f7df6; color:#f2f7ff; }
   .srow { display:flex; justify-content:space-between; align-items:baseline; gap:10px;
     padding:11px 16px; border-bottom:1px solid var(--border); cursor:pointer; }
   .srow .stitle { font-size:14.5px; font-weight:600; }
@@ -399,6 +401,7 @@
     <h2><span class="tico"><svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg></span>我的片单 <span class="sub" id="marksSub">未登录 · 标记存本机</span></h2>
     <div class="markfilter">
       <button data-f="all" class="on" onclick="setMarkFilter('all')">全部</button>
+      <button data-f="watching" onclick="setMarkFilter('watching')">正在观看</button>
       <button data-f="want" onclick="setMarkFilter('want')">想看</button>
       <button data-f="seen" onclick="setMarkFilter('seen')">已看</button>
     </div>
@@ -458,6 +461,7 @@
   <div class="lp-sub" id="listStats"></div>
   <div class="markfilter lp-filter">
     <button data-lf="all" class="on" onclick="setListFilter('all')">全部</button>
+    <button data-lf="watching" onclick="setListFilter('watching')">正在观看</button>
     <button data-lf="want" onclick="setListFilter('want')">想看</button>
     <button data-lf="seen" onclick="setListFilter('seen')">已看</button>
   </div>
@@ -1158,9 +1162,9 @@ function refreshMarkTags(){
     var pw = el.querySelector('.pw'); if(!pw) return;
     var old = pw.querySelector('.marktag'); if(old) old.remove();
     var mk = marks[markKey(t, i)];
-    if(mk){ var txt = mk.state==='want' ? '想看' : (mk.state==='seen' ? '已看' : (mk.ss && mk.ss.length ? '看' + mk.ss.length + '季' : (mk.sw && mk.sw.length ? '想' + mk.sw.length + '季' : '')));
+    if(mk){ var txt = mk.state==='watching' ? '在看' : (mk.state==='want' ? '想看' : (mk.state==='seen' ? '已看' : (mk.ss && mk.ss.length ? '看' + mk.ss.length + '季' : (mk.sw && mk.sw.length ? '想' + mk.sw.length + '季' : ''))));
       if(txt){ var sp = document.createElement('span');
-        sp.className = 'marktag ' + ((mk.state==='want' || (!mk.state && !(mk.ss && mk.ss.length) && mk.sw && mk.sw.length)) ? 'want' : 'seen');
+        sp.className = 'marktag ' + (mk.state==='watching' ? 'watching' : ((mk.state==='want' || (!mk.state && !(mk.ss && mk.ss.length) && mk.sw && mk.sw.length)) ? 'want' : 'seen'));
         sp.textContent = txt; pw.appendChild(sp); } }
   });
 }
@@ -1190,7 +1194,7 @@ function syncNote(ok){
   var best = null;
   Object.keys(marks).forEach(function(k){ var m = marks[k]; if(m && (m.state || (m.ss && m.ss.length)) && (!best || (m.ts || 0) > (best.ts || 0))) best = m; });
   var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-  el.textContent = '账号 ' + auth.name + ' · v61 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
+  el.textContent = '账号 ' + auth.name + ' · v62 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
 }
 function refreshMyList(){
   if(!auth || !auth.token){ renderMyList(); return; }
@@ -1211,8 +1215,8 @@ function setListFilter(f){
 function markCardHtml(m, fromList){
   var p = m._k.split(':'), isDb = p[0] === 'db', type = p[0] === 'tv' ? 'tv' : 'movie', id = parseInt(p[1], 10) || 0;
   var img = m.poster ? '<img loading="lazy" onerror="this.style.display=\'none\'" src="' + (m.poster.indexOf('http') === 0 ? esc(PZ(m.poster)) : IMG + esc(m.poster)) + '" alt="">' : '<div class="ph">🎬</div>';
-  var tagTxt = m.state === 'want' ? '想看' : (m.state === 'seen' ? '已看' : ((m.ss && m.ss.length) ? '看' + m.ss.length + '季' : '想' + ((m.sw || []).length) + '季'));
-  var tagCls = (m.state === 'want' || (!m.state && !(m.ss && m.ss.length))) ? 'want' : 'seen';
+  var tagTxt = m.state === 'watching' ? '在看' : (m.state === 'want' ? '想看' : (m.state === 'seen' ? '已看' : ((m.ss && m.ss.length) ? '看' + m.ss.length + '季' : '想' + ((m.sw || []).length) + '季')));
+  var tagCls = m.state === 'watching' ? 'watching' : ((m.state === 'want' || (!m.state && !(m.ss && m.ss.length))) ? 'want' : 'seen');
   var tag = '<span class="marktag ' + tagCls + '">' + tagTxt + '</span>';
   var score = m.score ? '<span class="star">★ ' + esc(String(m.score)) + '</span> · ' : '';
   var fmtS = function(arr){ return arr.slice().sort(function(a,b){ return a-b; }).map(function(n){ return n === 0 ? '特别篇' : '第' + n + '季'; }).join('、'); };
@@ -1224,22 +1228,23 @@ function markCardHtml(m, fromList){
 }
 function renderListStats(){
   var el = document.getElementById('listStats'); if(!el) return;
-  var seen = 0, want = 0, monthSeen = 0;
+  var seen = 0, want = 0, watching = 0, monthSeen = 0;
   var now = new Date(), m0 = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   Object.keys(marks).forEach(function(k){
     var m = marks[k]; if(!m) return;
+    if(m.state === 'watching'){ watching++; return; }
     var isSeen = m.state === 'seen' || (m.ss && m.ss.length);
     if(isSeen){ seen++; if((m.ts || 0) >= m0) monthSeen++; }
     else if(m.state === 'want' || (m.sw && m.sw.length)) want++;
   });
-  el.textContent = '已看 ' + seen + ' 部 · 想看 ' + want + ' 部 · 本月新看 ' + monthSeen + ' 部';
+  el.textContent = '在看 ' + watching + ' 部 · 想看 ' + want + ' 部 · 已看 ' + seen + ' 部 · 本月新看 ' + monthSeen + ' 部';
 }
 function renderMyList(){
   var grid = document.getElementById('listGrid'); if(!grid) return;
   renderListStats();
   var all = Object.keys(marks).map(function(k){ var m = Object.assign({}, marks[k]); m._k = k; return m; });
   var list = all.filter(function(m){ return listFilter === 'all' || m.state === listFilter || (listFilter === 'seen' && m.ss && m.ss.length) || (listFilter === 'want' && m.sw && m.sw.length); });
-  list.sort(function(a,b){ var ra = a.state === 'want' ? 0 : (a.state === 'seen' ? 1 : 2), rb = b.state === 'want' ? 0 : (b.state === 'seen' ? 1 : 2); if(ra !== rb) return ra - rb; return (b.ts || 0) - (a.ts || 0); });
+  list.sort(function(a,b){ var ra = a.state === 'watching' ? 0 : (a.state === 'want' ? 1 : (a.state === 'seen' ? 2 : 3)), rb = b.state === 'watching' ? 0 : (b.state === 'want' ? 1 : (b.state === 'seen' ? 2 : 3)); if(ra !== rb) return ra - rb; return (b.ts || 0) - (a.ts || 0); });
   if(!list.length){ grid.innerHTML = '<div class="empty" style="grid-column:1/-1">这里还是空的<br>点任意海报，在详情里点「想看 / 已看」就会出现在这里</div>'; return; }
   grid.innerHTML = list.map(function(m){ return markCardHtml(m, true); }).join('');
 }
@@ -1249,14 +1254,14 @@ function renderMarks(){
   if(!all.length){ box.style.display = 'none'; return; }
   box.style.display = '';
   var list = all.filter(function(m){ return markFilter === 'all' || m.state === markFilter || (markFilter === 'seen' && m.ss && m.ss.length) || (markFilter === 'want' && m.sw && m.sw.length); });
-  list.sort(function(a,b){ var ra = a.state === 'want' ? 0 : (a.state === 'seen' ? 1 : 2), rb = b.state === 'want' ? 0 : (b.state === 'seen' ? 1 : 2); if(ra !== rb) return ra - rb; return (b.ts || 0) - (a.ts || 0); });
+  list.sort(function(a,b){ var ra = a.state === 'watching' ? 0 : (a.state === 'want' ? 1 : (a.state === 'seen' ? 2 : 3)), rb = b.state === 'watching' ? 0 : (b.state === 'want' ? 1 : (b.state === 'seen' ? 2 : 3)); if(ra !== rb) return ra - rb; return (b.ts || 0) - (a.ts || 0); });
   if(!list.length){ row.innerHTML = '<div class="empty">这一类还没标记过</div>'; return; }
   list = list.slice(0, 40); // v53 首页只预览前 40 条，全量看片单页；原来 1230 条全塞进首页是进页卡顿主因
   row.innerHTML = list.map(function(m){
     var p = m._k.split(':'), isDb = p[0] === 'db', type = p[0] === 'tv' ? 'tv' : 'movie', id = parseInt(p[1], 10) || 0;
     var img = m.poster ? '<img loading="lazy" onerror="this.style.display=\'none\'" src="'+(m.poster.indexOf('http') === 0 ? esc(PZ(m.poster)) : IMG_S+esc(m.poster))+'" alt="">' : '<div class="ph">🎬</div>';
-    var tagTxt = m.state==='want' ? '想看' : (m.state==='seen' ? '已看' : ((m.ss && m.ss.length) ? '看' + m.ss.length + '季' : '想' + ((m.sw||[]).length) + '季'));
-    var tag = '<span class="marktag '+((m.state==='want' || (!m.state && !(m.ss && m.ss.length))) ? 'want' : 'seen')+'">'+tagTxt+'</span>';
+    var tagTxt = m.state==='watching' ? '在看' : (m.state==='want' ? '想看' : (m.state==='seen' ? '已看' : ((m.ss && m.ss.length) ? '看' + m.ss.length + '季' : '想' + ((m.sw||[]).length) + '季')));
+    var tag = '<span class="marktag '+(m.state==='watching' ? 'watching' : ((m.state==='want' || (!m.state && !(m.ss && m.ss.length))) ? 'want' : 'seen'))+'">'+tagTxt+'</span>';
     var score = m.score ? '<span class="star">★ '+esc(String(m.score))+'</span> · ' : '';
     return '<div class="pcard" data-t="'+(isDb ? 'db' : type)+'" data-i="'+(isDb ? p[1] : id)+'" onclick="'+(isDb ? 'openDbDetail(\''+p[1]+'\')' : 'openDetail(\''+type+'\','+id+')')+'">'+
       '<div class="pw'+goldCls(m.score)+'">'+img+tag+cdTag(m)+'</div><div class="name">'+esc(m.title)+'</div>'+
@@ -1269,11 +1274,18 @@ function renderMarkButtons(type, x){
   var slot = document.getElementById('markSlot'); if(!slot) return;
   slot._item = { title: title(x), poster: x.poster_path||'', year: (dateOf(x)||'').slice(0,4),
     score: x.vote_average ? x.vote_average.toFixed(1) : '', rd: dateOf(x) || '' };
-  if(type === 'tv' && isMultiSeason(x)){ slot.innerHTML = ''; return; } // 多季剧只用按季那套（含全部想看/全部已看），底部整部按钮去掉免得重复；一季的剧和电影一样用整部按钮
   var cur = marks[markKey(type, x.id)] && marks[markKey(type, x.id)].state;
+  if(type === 'tv' && isMultiSeason(x)){
+    // 多季剧整部按钮只留「正在观看」一个（想看/已看走按季那套，免得重复）；
+    // 标了正在观看，Lucy 就盯着它推新集（2026-12-05 同步功能）。
+    slot.innerHTML = '<div class="markrow">'+
+      '<button data-ms="watching" class="'+(cur==='watching'?'on-watching':'')+'" onclick="setMark(\''+type+'\','+x.id+',\'watching\')">▶ 正在观看（整部）</button></div>';
+    return;
+  }
   slot.innerHTML = '<div class="markrow">'+
-    '<button class="'+(cur==='want'?'on-want':'')+'" onclick="setMark(\''+type+'\','+x.id+',\'want\')">🔖 想看</button>'+
-    '<button class="'+(cur==='seen'?'on-seen':'')+'" onclick="setMark(\''+type+'\','+x.id+',\'seen\')">✔ 已看</button></div>';
+    '<button data-ms="want" class="'+(cur==='want'?'on-want':'')+'" onclick="setMark(\''+type+'\','+x.id+',\'want\')">🔖 想看</button>'+
+    (type === 'tv' ? '<button data-ms="watching" class="'+(cur==='watching'?'on-watching':'')+'" onclick="setMark(\''+type+'\','+x.id+',\'watching\')">▶ 正在观看</button>' : '')+
+    '<button data-ms="seen" class="'+(cur==='seen'?'on-seen':'')+'" onclick="setMark(\''+type+'\','+x.id+',\'seen\')">✔ 已看</button></div>';
 }
 function setMark(type, id, state, item){
   var slot = document.getElementById('markSlot'), k = markKey(type, id);
@@ -1287,9 +1299,9 @@ function setMark(type, id, state, item){
     if(old && old.sw && old.sw.length) marks[k].sw = old.sw; }
   saveMarks(); renderMarks(); refreshMarkTags();
   var cur = marks[k] && marks[k].state;
-  if(slot){ var btns = slot.querySelectorAll('.markrow button');
-    if(btns[0]) btns[0].className = cur==='want' ? 'on-want' : '';
-    if(btns[1]) btns[1].className = cur==='seen' ? 'on-seen' : ''; }
+  if(slot){ slot.querySelectorAll('.markrow button').forEach(function(b){
+    var ms = b.getAttribute('data-ms');
+    b.className = (ms && ms === cur) ? 'on-' + cur : ''; }); }
 }
 renderMarks();
 var rdBackfilled = false;
