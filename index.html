@@ -1005,6 +1005,16 @@ function loadDeleted(){
 loadDeleted();
 function saveDeleted(){ try{ localStorage.setItem('marksDel:' + identity, JSON.stringify(marksDeleted)); }catch(e){} }
 function noteDeleted(k){ marksDeleted[k] = Date.now(); saveDeleted(); }
+// 同步水位（审计 A3）：最后一次 PUT 成功时请求体的生成时刻。跟随删除
+// 只许删 ts 不晚于水位的条目——水位之后的本地改动可能只是还没传上去，
+// 不许当成「别处删了」误删。marksPending 是内存变量、页面重载就丢，
+// 水位必须落 localStorage 才管用。
+var marksSyncOk = 0;
+function loadSyncOk(){
+  try{ marksSyncOk = parseInt(localStorage.getItem('marksSyncOk:' + identity) || '0', 10) || 0; }catch(e){ marksSyncOk = 0; }
+}
+loadSyncOk();
+function saveSyncOk(){ try{ localStorage.setItem('marksSyncOk:' + identity, String(marksSyncOk)); }catch(e){} }
 function saveMarks(){
   marksDirty = true;
   marksVersion++;
@@ -1020,7 +1030,7 @@ function expireSession(){
   try{ localStorage.removeItem('auth'); }catch(e){}
   identity = 'guest';
   marks = loadMarksLocal();
-  loadDeleted();
+  loadDeleted(); loadSyncOk();
   updateMarksSub(); renderMarks(); refreshMarkTags();
 }
 var syncRetryTimer = null;
@@ -1043,6 +1053,7 @@ function syncMarksNow(){
       if(r && r.ok){
         // 以服务端合表收敛本地（双写防分叉）：ts 合并，本地更新的不被冲；
         // 飞行期间的新改动（ts 在 flightStart 之后）不许被跟随删除
+        marksSyncOk = flightStart; saveSyncOk(); // 本轮请求体里的改动已被服务端确认
         if(r.json) r.json().then(function(d){ if(d && d.marks) mergeCloudMarks(d.marks, flightStart); }).catch(function(){});
         marksPending = (marksVersion !== v0);
         if(marksPending) scheduleSyncRetry();
@@ -1088,6 +1099,13 @@ function onLoggedIn(){
       syncMarksNow();
       return;
     }
+    if(marks && Object.keys(marks).length){
+      // 云端是空的、但本地账号镜像还有片单（多半是之前没同步成功的）：
+      // 别整表清零，保留本地并推上去（审计 E3）
+      renderMarks(); refreshMarkTags();
+      syncMarksNow();
+      return;
+    }
     applyMarks({});
   });
 }
@@ -1125,7 +1143,7 @@ function doAuth(kind){
       try{ localStorage.setItem('auth', JSON.stringify(auth)); }catch(e){}
       identity = res.d.name;
       marks = loadMarksLocal();
-      loadDeleted();
+      loadDeleted(); loadSyncOk();
       updateMarksSub(); renderMarks(); refreshMarkTags();
       closeAcct();
       onLoggedIn();
@@ -1139,7 +1157,7 @@ function doLogout(){
   try{ localStorage.removeItem('auth'); }catch(e){}
   identity = 'guest';
   marks = loadMarksLocal();
-  loadDeleted();
+  loadDeleted(); loadSyncOk();
   updateMarksSub(); renderMarks(); refreshMarkTags();
   closeAcct();
 }
@@ -1237,7 +1255,7 @@ function syncNote(ok){
   var best = null;
   Object.keys(marks).forEach(function(k){ var m = marks[k]; if(m && (m.state || (m.ss && m.ss.length)) && (!best || (m.ts || 0) > (best.ts || 0))) best = m; });
   var t = new Date(), hh = ('0' + t.getHours()).slice(-2) + ':' + ('0' + t.getMinutes()).slice(-2);
-  el.textContent = '账号 ' + auth.name + ' · v64 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
+  el.textContent = '账号 ' + auth.name + ' · v65 · 已同步 ' + hh + ' · 共 ' + Object.keys(marks).length + ' 条' + (best ? (' · 最新：' + (best.title || '')) : '');
 }
 function refreshMyList(){
   if(!auth || !auth.token){ renderMyList(); return; }
@@ -1388,7 +1406,9 @@ function mergeCloudMarks(cloud, followCutoff){
   // 成功同步过的本地片单误清。
   if(!marksPending && Object.keys(cloud).length){
     Object.keys(marks).forEach(function(k){
-      if(!(k in cloud) && !marksDeleted[k] && ((marks[k] && marks[k].ts) || 0) <= (followCutoff || Infinity)){
+      // 水位闸（审计 A3）：ts 晚于最后一次 PUT 成功水位的条目，可能只是
+      // 还没传上去的新标记（页面重载后 marksPending 已丢），不许跟随删。
+      if(!(k in cloud) && !marksDeleted[k] && ((marks[k] && marks[k].ts) || 0) <= Math.min(followCutoff || Infinity, marksSyncOk)){
         delete marks[k]; changed = true;
       }
     });
